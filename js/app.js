@@ -72,23 +72,40 @@ function estimate() {
 }
 
 // ---------- 表示 ----------
-const fmtDen = (n, k) => k > 0 ? '1/' + (n / k).toFixed(n / k >= 100 ? 1 : 2) : '—';
+const fmtDen = (n, k) => k > 0 && n > 0 ? '1/' + (n / k).toFixed(n / k >= 100 ? 1 : 2) : '—';
 const fmtTab = d => '1/' + (d >= 100 ? d.toFixed(1) : d.toFixed(2));
 
-function setInput(id, v) { const el = $(id); if (document.activeElement !== el) el.value = v ? String(v) : ''; }
+// 7セグLED（SVG）
+const hseg = y => `2.2,${y-1.2} 9.8,${y-1.2} 11,${y} 9.8,${y+1.2} 2.2,${y+1.2} 1,${y}`;
+const vseg = (x, a, b) => `${x},${a} ${x+1.2},${a+1.2} ${x+1.2},${b-1.2} ${x},${b} ${x-1.2},${b-1.2} ${x-1.2},${a+1.2}`;
+const SEG = {a:hseg(1.2), g:hseg(11), d:hseg(20.8), f:vseg(1,1.6,10.6), b:vseg(11,1.6,10.6), e:vseg(1,11.4,20.4), c:vseg(11,11.4,20.4)};
+const DIG = ['abcdef','bc','abged','abgcd','fgbc','afgcd','afgedc','abc','abcdefg','abcdfg'];
+function led(value, width) {
+  const str = String(value);
+  const n = Math.max(width, str.length), pad = n - str.length;
+  let g = '';
+  for (let i = 0; i < n; i++) {
+    const on = i < pad ? '' : DIG[+str[i - pad]];
+    g += `<g transform="translate(${i * 15} 0)">` + Object.keys(SEG).map(k => `<polygon class="${on.includes(k) ? 'seg-on' : 'seg-off'}" points="${SEG[k]}"/>`).join('') + '</g>';
+  }
+  return `<svg viewBox="-1 -0.5 ${n * 15 + 2} 23" aria-hidden="true"><g transform="translate(2.5 0) skewX(-6)">${g}</g></svg>`;
+}
+const LEDW = {g:5, big:3, reg:3};
 
 function render() {
   const m = model();
-  for (const k of NUMS) if (k !== 'grape' && k !== 'cherry') setInput(k, st[k]);
+  for (const k of ['g','big','reg']) {
+    document.querySelector(`.led[data-edit="${k}"]`).innerHTML = led(st[k], LEDW[k]);
+    if (document.activeElement !== $(k)) $(k).value = st[k] || '';
+  }
+  for (const k of ['g0','chreg']) if (document.activeElement !== $(k)) $(k).value = st[k] || '';
   $('splitRow').hidden = !canSplit(m);
   $('chregRow').hidden = !useSplit(m);
   $('split').checked = st.split;
-  $('rt-big').textContent = fmtDen(st.g, st.big);
-  $('rt-reg').textContent = fmtDen(st.g, st.reg);
-  $('rt-chreg').textContent = fmtDen(st.g, st.chreg);
+  $('rates').innerHTML = `BIG <b>${fmtDen(st.g, st.big)}</b>　REG <b>${fmtDen(st.g, st.reg)}</b>　合算 <b>${fmtDen(st.g, st.big + st.reg)}</b>`;
   $('myg').textContent = myG().toLocaleString();
-  $('c-grape').textContent = st.grape;
-  $('c-cherry').textContent = st.cherry;
+  $('l-grape').innerHTML = led(st.grape, 4);
+  $('l-cherry').innerHTML = led(st.cherry, 3);
   $('r-grape').textContent = fmtDen(myG(), st.grape);
   $('r-cherry').textContent = fmtDen(myG(), st.cherry);
   $('undo').disabled = !history.length;
@@ -99,49 +116,53 @@ function render() {
 function renderResult() {
   const m = model(), r = estimate();
   if (!r) {
-    $('summary').innerHTML = '<p class="empty">総ゲーム数を入れると判別を始めます。</p>';
-    $('bars').innerHTML = '';
+    $('line').textContent = '総回転を入れると判別を始めます。';
+    $('meter').innerHTML = '<p class="empty">ここに設定1〜6の可能性が柱で出ます。</p>';
+    $('meter').removeAttribute('aria-label');
   } else {
     const best = r.post.indexOf(Math.max(...r.post));
     const hi = r.post[3] + r.post[4] + r.post[5];
     const rate = SETS.reduce((a, s) => a + r.post[s] * m.rate[s], 0);
-    $('summary').innerHTML =
-      `<div class="kpi"><div class="k">いちばん近い設定</div><div class="v">設定${best + 1}<small>${(r.post[best] * 100).toFixed(1)}%</small></div></div>` +
-      `<div class="kpi"><div class="k">設定4以上の確率</div><div class="v">${(hi * 100).toFixed(1)}<small>%</small></div></div>` +
-      `<div class="kpi"><div class="k">推定機械割</div><div class="v">${rate.toFixed(1)}<small>%</small></div></div>`;
-    $('bars').innerHTML = SETS.map(s => `<div class="bar ${s === best ? 'top' : ''}" style="--c:${SET_COLORS[s]}"><span class="s">設定${s + 1}</span><div class="t"><div class="f" style="width:${(r.post[s] * 100).toFixed(2)}%"></div></div><span class="pct">${(r.post[s] * 100).toFixed(1)}%</span></div>`).join('');
+    const pc = x => (x * 100).toFixed(x >= 0.995 ? 0 : 1);
+    const top = r.post[best];
+    $('line').innerHTML = `いちばん近いのは<b>設定${best + 1}</b>（${pc(r.post[best])}%）。設定4以上の確率は${pc(hi)}%、推定機械割は${rate.toFixed(1)}%です。` +
+      (st.g < 3000 ? '<br><small>まだゲーム数が少ないので、結果は大きく動きます。</small>' : '');
+    $('meter').innerHTML = SETS.map(s => `<div class="col ${s === best ? 'best' : ''}"><span class="p">${pc(r.post[s])}%</span><div class="f" style="height:${(r.post[s] / top * 84).toFixed(2)}%"></div></div>`).join('');
+    $('meter').setAttribute('aria-label', SETS.map(s => `設定${s + 1} ${pc(r.post[s])}%`).join('、'));
   }
+  let ticks = document.querySelector('.ticks');
+  if (!ticks) { ticks = document.createElement('div'); ticks.className = 'ticks'; $('meter').after(ticks); }
+  ticks.innerHTML = SETS.map(s => `<span>設定${s + 1}<small>${m.rate[s].toFixed(1)}%</small></span>`).join('');
 
   // 実測値と設定値の比較表
   const rows = [];
   const add = (name, n, k, d) => rows.push({name, n, k, d});
   add('BIG', st.g, st.big, m.big);
   add('REG', st.g, st.reg, m.reg);
-  add('ボーナス合算', st.g, st.big + st.reg, SETS.map(s => 1 / (1 / m.big[s] + 1 / m.reg[s])));
+  add('合算', st.g, st.big + st.reg, SETS.map(s => 1 / (1 / m.big[s] + 1 / m.reg[s])));
   if (useSplit(m)) {
     const ch = Math.min(st.chreg, st.reg);
     add('単独REG', st.g, st.reg - ch, m.soloReg);
-    add('チェリー重複REG', st.g, ch, m.chReg);
+    add('重複REG', st.g, ch, m.chReg);
   }
   const gt = smallTable(m, 'grape'), ct = smallTable(m, 'cherry');
   add('ブドウ', myG(), st.grape, gt && gt.v);
   add('チェリー', myG(), st.cherry, ct && ct.v);
-  $('tbl').innerHTML = `<thead><tr><th>項目</th><th>実測</th>${SETS.map(s => `<th>設定${s + 1}</th>`).join('')}</tr></thead><tbody>` +
+  $('tbl').innerHTML = `<thead><tr><th>設定→</th><th>実測</th>${SETS.map(s => `<th>${s + 1}</th>`).join('')}</tr></thead><tbody>` +
     rows.map(x => {
       const obs = x.k > 0 && x.n > 0 ? x.n / x.k : null;
       let near = -1;
       if (obs && x.d) { let bd = Infinity; SETS.forEach(s => { const dd = Math.abs(Math.log(x.d[s] / obs)); if (dd < bd) { bd = dd; near = s; } }); }
-      return `<tr><td>${x.name}</td><td>${fmtDen(x.n, x.k)}</td>${SETS.map(s => `<td class="${s === near ? 'near' : ''}">${x.d ? fmtTab(x.d[s]) : '—'}</td>`).join('')}</tr>`;
-    }).join('') +
-    `<tr><td>機械割</td><td></td>${SETS.map(s => `<td>${m.rate[s].toFixed(1)}%</td>`).join('')}</tr></tbody>`;
+      return `<tr><td>${x.name}</td><td class="obs">${fmtDen(x.n, x.k)}</td>${SETS.map(s => `<td class="${s === near ? 'near' : ''}">${x.d ? fmtTab(x.d[s]) : '—'}</td>`).join('')}</tr>`;
+    }).join('') + '</tbody>';
 
   const used = r ? r.ev.map(e => e.name).join('・') : '';
   const lack = [];
   if (!gt) lack.push('ブドウ');
   if (!ct) lack.push('チェリー');
-  $('used').innerHTML = (used ? `計算に使った要素：${esc(used)}。` : '') +
-    (lack.length ? `この機種は設定別の${lack.join('・')}確率が分かっていないため、回数は数えますが計算には使いません（下の「ブドウ・チェリー確率の表」に自分で値を入れると使います）。` : '') +
-    `<br>出典：${esc(m.src)}`;
+  $('used').innerHTML = '赤い下線は、実測にいちばん近い設定の値です。' + (used ? `計算に使ったもの：${esc(used)}。` : '') +
+    (lack.length ? `この機種は設定別の${lack.join('・')}確率が分かっていないので、回数は数えますが計算には使いません。下の表に値を入れると使います。` : '') +
+    `<br>数値の出典：${esc(m.src)}`;
 }
 
 function renderTable() {
@@ -153,7 +174,7 @@ function renderTable() {
   }).join('')}</tr>`;
   $('etbl').innerHTML = `<thead><tr><th>分母（1/x の x）</th>${SETS.map(s => `<th>設定${s + 1}</th>`).join('')}</tr></thead><tbody>${row('grape', 'ブドウ')}${row('cherry', 'チェリー')}</tbody>`;
   $('tableNote').textContent = m.grape
-    ? 'この機種は実戦値の表が入っています（薄い数字）。上書きしたいときだけ6つすべて入力してください。'
+    ? 'この機種は実戦値の表が入っています（薄い数字）。別の値を使いたいときだけ、6つすべて入れてください。'
     : 'この機種は設定別のブドウ・チェリー確率が分かっていません。信頼できる値を知っていれば、6つすべて入力すると計算に使います。';
 }
 
@@ -169,7 +190,7 @@ function bump(k, d, record = true) {
 function tapPad(k) {
   bump(k, 1);
   const el = $('p-' + k);
-  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit');
   if (st.vib && navigator.vibrate) navigator.vibrate(15);
 }
 
@@ -184,10 +205,18 @@ for (const k of ['g','g0','big','reg','chreg']) {
     save(); render();
   });
 }
+document.querySelectorAll('.led[data-edit]').forEach(b => b.addEventListener('click', () => {
+  const inp = $(b.dataset.edit);
+  b.hidden = true; inp.hidden = false; inp.value = st[b.dataset.edit] || ''; inp.focus(); inp.select();
+}));
+for (const k of ['g','big','reg']) {
+  const inp = $(k), done = () => { inp.hidden = true; document.querySelector(`.led[data-edit="${k}"]`).hidden = false; render(); };
+  inp.addEventListener('blur', done);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') inp.blur(); });
+}
 document.querySelectorAll('.mi,.pl').forEach(b => b.addEventListener('click', () => bump(b.dataset.k, b.classList.contains('pl') ? 1 : -1)));
 $('p-grape').addEventListener('click', () => tapPad('grape'));
 $('p-cherry').addEventListener('click', () => tapPad('cherry'));
-$('gplus').addEventListener('click', () => bump('g', 1));
 $('undo').addEventListener('click', () => {
   const h = history.pop(); if (!h) return;
   st[h[0]] = Math.max(0, st[h[0]] - h[1]);
@@ -208,16 +237,16 @@ $('tclear').addEventListener('click', () => { delete st.custom[model().id]; save
 
 let armed = null;
 $('reset').addEventListener('click', e => {
-  const b = e.currentTarget;
+  const b = e.currentTarget, label = '回数をすべて 0 に戻す';
   if (armed) {
     clearTimeout(armed); armed = null;
     for (const k of NUMS) st[k] = 0;
     history.length = 0;
-    b.classList.remove('armed'); b.textContent = 'すべてリセット';
+    b.classList.remove('armed'); b.textContent = label;
     save(); render();
   } else {
-    b.classList.add('armed'); b.textContent = 'もう一度押すとリセットします';
-    armed = setTimeout(() => { armed = null; b.classList.remove('armed'); b.textContent = 'すべてリセット'; }, 4000);
+    b.classList.add('armed'); b.textContent = 'もう一度押すと 0 に戻します';
+    armed = setTimeout(() => { armed = null; b.classList.remove('armed'); b.textContent = label; }, 4000);
   }
 });
 
