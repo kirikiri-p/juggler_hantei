@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ジャグラー設定判別ツール（非公式）</title>
+<meta name="description" content="BIG・REG・ブドウ・チェリーの回数から、ジャグラーシリーズの設定を確率で推定する非公式ツール。ブドウ・チェリーカウンター付き">
+<meta name="theme-color" content="#0f1117">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2211%22 cy=%2220%22 r=%227%22 fill=%22%237b4bd6%22/%3E%3Ccircle cx=%2221%22 cy=%2220%22 r=%227%22 fill=%22%23e23b4a%22/%3E%3Cpath d=%22M16 4v9%22 stroke=%22%2333a35a%22 stroke-width=%223%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1>ジャグラー設定判別</h1>
+  <p class="sub">BIG・REG・ブドウ・チェリーの回数から、設定1〜6の確率を出します（非公式）</p>
+  <label class="model"><span>機種</span><select id="model"></select></label>
+</div></header>
+
+<main class="wrap">
+
+<section class="panel" aria-labelledby="h-data">
+  <h2 id="h-data">データ表示の数字</h2>
+  <p class="hint">台のデータカウンターに出ている数字をそのまま入れます。</p>
+  <div class="field"><label for="g">総ゲーム数</label><input id="g" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></div>
+  <div class="steps">
+    <div class="step big"><span class="lbl">BIG</span><button class="mi" data-k="big" aria-label="BIGを1減らす">−</button><input id="big" type="number" inputmode="numeric" min="0" aria-label="BIG回数"><button class="pl" data-k="big" aria-label="BIGを1増やす">＋</button><span class="rt" id="rt-big"></span></div>
+    <div class="step reg"><span class="lbl">REG</span><button class="mi" data-k="reg" aria-label="REGを1減らす">−</button><input id="reg" type="number" inputmode="numeric" min="0" aria-label="REG回数"><button class="pl" data-k="reg" aria-label="REGを1増やす">＋</button><span class="rt" id="rt-reg"></span></div>
+    <label class="chk" id="splitRow" hidden><input type="checkbox" id="split">REGを「単独」と「チェリー重複」に分けて数えている</label>
+    <div class="step chreg" id="chregRow" hidden><span class="lbl">うち<br>チェリー重複REG</span><button class="mi" data-k="chreg" aria-label="チェリー重複REGを1減らす">−</button><input id="chreg" type="number" inputmode="numeric" min="0" aria-label="チェリー重複REG回数"><button class="pl" data-k="chreg" aria-label="チェリー重複REGを1増やす">＋</button><span class="rt" id="rt-chreg"></span></div>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="h-cnt">
+  <h2 id="h-cnt">ブドウ・チェリーカウンター</h2>
+  <div class="field"><label for="g0">打ち始めの総ゲーム数</label><input id="g0" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></div>
+  <p class="hint">自分が回したゲーム数：<b id="myg">0</b>G（総ゲーム数 − 打ち始め）。ブドウ・チェリーの確率はこのゲーム数で計算します。</p>
+  <div class="pads">
+    <button class="pad grape" id="p-grape"><span class="pn">ブドウ</span><span class="pc" id="c-grape">0</span><span class="pr" id="r-grape">—</span></button>
+    <button class="pad cherry" id="p-cherry"><span class="pn">チェリー</span><span class="pc" id="c-cherry">0</span><span class="pr" id="r-cherry">—</span></button>
+  </div>
+  <div class="tools">
+    <button class="tb" id="undo" disabled>↶ 1つ戻す</button>
+    <button class="tb" id="gplus">＋1G（総ゲーム数）</button>
+    <label class="chk"><input type="checkbox" id="vib">タップで振動</label>
+  </div>
+</section>
+
+<section class="panel result" aria-labelledby="h-res" aria-live="polite">
+  <h2 id="h-res">判別結果</h2>
+  <div id="summary"></div>
+  <div class="bars" id="bars"></div>
+  <div class="tblw"><table class="tbl" id="tbl"></table></div>
+  <p class="hint" id="used"></p>
+</section>
+
+<details class="panel" id="tableBox">
+  <summary><h2>ブドウ・チェリー確率の表</h2></summary>
+  <p class="hint" id="tableNote"></p>
+  <div class="tblw"><table class="tbl edit" id="etbl"></table></div>
+  <div class="tools"><button class="tb" id="tclear">入力した表を消す</button></div>
+</details>
+
+<section class="panel">
+  <h2>リセット</h2>
+  <p class="hint">入力した回数をすべて 0 に戻します（機種の選択とブドウ確率の表は残ります）。</p>
+  <button class="tb danger" id="reset">すべてリセット</button>
+</section>
+</main>
+
+<footer class="foot"><div class="wrap">
+  <p>このツールは個人が作った非公式のもので、メーカーや各サイトとは関係ありません。設定別の数値はメーカー公表値ではなく、各サイトの独自調査値・実戦値です（出典は <span class="en">js/data.js</span> と機種ごとの注記）。</p>
+  <p>結果は「この回数が出る確率」から求めた推定で、設定を保証するものではありません。少ないゲーム数ではほとんど当てになりません。遊技は節度を持って楽しんでください。</p>
+  <p>入力した数字はこの端末のブラウザにだけ保存されます。</p>
+</div></footer>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
