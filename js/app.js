@@ -162,7 +162,9 @@ function renderResult() {
   if (!ct) lack.push('チェリー');
   $('used').innerHTML = '赤い下線は、実測にいちばん近い設定の値です。' + (used ? `計算に使ったもの：${esc(used)}。` : '') +
     (lack.length ? `この機種は設定別の${lack.join('・')}確率が分かっていないので、回数は数えますが計算には使いません。下の表に値を入れると使います。` : '') +
-    `<br>数値の出典：${esc(m.src)}`;
+    (m.note ? `<br>${esc(m.note)}` : '') +
+    `<br>数値の出典：${esc(m.src)}` +
+    (m.links ? '<br>' + m.links.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('／') : '');
 }
 
 function renderTable() {

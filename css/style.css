@@ -122,3 +122,4 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
   .ro-g{grid-column:1/-1}
   .pad{min-height:150px}
 }
+.note a{color:#1f5fbf;word-break:break-all}
