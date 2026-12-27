@@ -123,3 +123,16 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
   .pad{min-height:150px}
 }
 .note a{color:#1f5fbf;word-break:break-all}
+
+/* それぞれの効き */
+.h3{font-size:15px;margin:18px 0 8px}
+.eff{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.er{display:grid;grid-template-columns:7.5em 1fr 10em;gap:10px;align-items:center;font-size:14px}
+.en{font-weight:700;line-height:1.3}
+.en small,.ev small{display:block;font-weight:400;font-size:11.5px;color:var(--mute)}
+.eb{height:12px;background:#fff;border-radius:6px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--rule)}
+.eb i{display:block;height:100%;background:var(--ink);border-radius:6px;transition:width .3s}
+.ev{font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums}
+.er.weak .eb i{background:#a3abba}
+.er.weak .ev{color:var(--mute)}
+@media (max-width:400px){.er{grid-template-columns:6.5em 1fr 9em;gap:8px}}

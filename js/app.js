@@ -156,6 +156,7 @@ function renderResult() {
       return `<tr><td>${x.name}</td><td class="obs">${fmtDen(x.n, x.k)}</td>${SETS.map(s => `<td class="${s === near ? 'near' : ''}">${x.d ? fmtTab(x.d[s]) : '—'}</td>`).join('')}</tr>`;
     }).join('') + '</tbody>';
 
+  renderEffect(r);
   const used = r ? r.ev.map(e => e.name).join('・') : '';
   const lack = [];
   if (!gt) lack.push('ブドウ');
@@ -165,6 +166,25 @@ function renderResult() {
     (m.note ? `<br>${esc(m.note)}` : '') +
     `<br>数値の出典：${esc(m.src)}` +
     (m.links ? '<br>' + m.links.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('／') : '');
+}
+
+// 要素ごとの効き：その要素だけで見たとき、いちばん近い設定がいちばん遠い設定の何倍ありそうか
+function renderEffect(r) {
+  if (!r) { $('eff').innerHTML = '<p class="note">回数を入れると、要素ごとにどの設定寄りか・どれだけ効いているかが出ます。</p>'; return; }
+  const items = r.ev.map(e => {
+    const k = Math.min(e.k, e.n);
+    const ll = SETS.map(s => { const p = 1 / e.d[s]; return k * Math.log(p) + (e.n - k) * Math.log1p(-p); });
+    const mx = Math.max(...ll), mn = Math.min(...ll);
+    return {name:e.name, n:e.n, k, best:ll.indexOf(mx), worst:ll.indexOf(mn), lr:Math.exp(mx - mn)};
+  });
+  const fmtX = x => x >= 1000 ? '1000倍以上' : x >= 10 ? x.toFixed(0) + '倍' : x.toFixed(2) + '倍';
+  $('eff').innerHTML = items.map(x => {
+    const w = Math.min(100, Math.log10(x.lr) / 2 * 100); // 100倍で端まで
+    const weak = x.lr < 1.5;
+    return `<div class="er${weak ? ' weak' : ''}"><span class="en">${esc(x.name)}<small>${x.n.toLocaleString()}G中 ${x.k}回</small></span>` +
+      `<span class="eb"><i style="width:${Math.max(2, w).toFixed(1)}%"></i></span>` +
+      `<span class="ev">${x.lr < 1.05 ? '設定差なし<small>まだ効いていない</small>' : `設定${x.best + 1}寄り<small>設定${x.worst + 1}の${fmtX(x.lr)}${weak ? '・まだ弱い' : ''}</small>`}</span></div>`;
+  }).join('') + '<p class="note">その要素だけで見たとき、いちばん近い設定が、いちばん遠い設定の何倍ありそうかです。棒が長いほど判別を動かしています（100倍で端まで）。ゲーム数が少ない要素は、どの設定でもあり得るので短くなります。</p>';
 }
 
 function renderTable() {
